@@ -1,0 +1,300 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>kk · 架构与通信</title><style>
+*{box-sizing:border-box}body{max-width:920px;margin:auto;padding:clamp(16px,4vw,36px);background:var(--background,#fff);color:var(--foreground,#171717);font:14px/1.6 var(--font-sans,-apple-system),"PingFang SC",sans-serif}header,.row,.route{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:21px;margin:0}small,.route,header span{color:var(--muted-foreground,#666)}header{margin-bottom:20px}.row{align-items:stretch}.row>div{flex:1;min-width:0;text-align:center;padding:8px 0}.row b,.row small{display:block}.route{justify-content:center;gap:8px;padding:8px 0;font:12px var(--font-mono,monospace)}.core{padding:18px;border:1px solid var(--border,#ddd);border-radius:var(--radius,12px);background:var(--card,#fff);color:var(--card-foreground,#171717)}.core header{padding-bottom:10px;border-bottom:1px solid var(--border,#ddd);margin-bottom:6px}.core header b{font-size:18px}.core header span{font-size:12px}.store{text-align:center;border-top:1px solid var(--border,#ddd);padding-top:12px;margin-top:8px}.seq{display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid var(--border,#ddd);margin-top:16px;padding-top:16px}input{position:absolute;opacity:0;width:1px;height:1px}label,summary{cursor:pointer}label{padding:6px 10px;font-size:13px;border-radius:var(--radius,8px)}label:hover{background:var(--accent,#eee);color:var(--accent-foreground,#222)}input:checked+label{background:var(--primary,#191919);color:var(--primary-foreground,#fff)}input:focus-visible+label{outline:2px solid var(--ring,#777)}section{width:100%;order:2;display:none}input:checked+label+section{display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:12px;margin:4px 0 16px}details{border-top:1px solid var(--border,#ddd);padding:8px 0}summary{font-size:13px}p{margin:8px 0 14px}code{font:12px var(--font-mono,monospace)}@media(max-width:500px){.row{gap:4px}.row b{font-size:13px}.row small{font-size:11px}.core{padding:16px}} </style>
+<header><h1>kk　/　0.6</h1><span>架构草案</span></header>
+<div class="row"><div><b>Mac</b><small>SwiftUI · AppKit</small></div><div><b>iPhone</b><small>SwiftUI · UIKit</small></div><div><b>iPad</b><small>SwiftUI · UIKit</small></div></div>
+<div class="route">↕　kk.v1　·　WSS + HTTPS　↕</div>
+<div class="core"><header><b>kkd　/　Rust</b><span>Mac 或 Linux</span></header><div class="row"><div><b>会话</b><small>人格 · 记忆</small></div><div><b>调度</b><small>执行 · 恢复</small></div><div><b>授权</b><small>设备 · 审批</small></div></div><div class="store">SQLite　·　任务记录　·　附件</div></div>
+<div class="row"><div><b>↕</b>本地 Agent</div><div><b>↕</b>SSH Worker</div><div><b>↕</b>GitHub<small>仅同步资料</small></div></div>
+<div class="seq"><input type="radio" name="p" id="s0" ><label for="s0">1　手机握手</label><section><p>已完成配对。已有本机游标 c40 和获准的 t7 话题。</p><details><summary>→ 请求　<code>session.hello</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p1",
+  "method": "session.hello",
+  "params": {
+    "client": "ios",
+    "minor": 0,
+    "features": [
+      "delta",
+      "approval"
+    ]
+  }
+}</pre></details><details><summary>← 回执　<code>p1</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p1",
+  "result": {
+    "space_id": "home",
+    "device_id": "phone",
+    "session_id": "s1",
+    "minor": 0,
+    "features": [
+      "delta",
+      "approval"
+    ],
+    "scope_rev": 3,
+    "limits": {
+      "max_message_bytes": 262144,
+      "max_blob_bytes": 33554432
+    }
+  }
+}</pre></details><details><summary>→ 请求　<code>feed.open</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p2",
+  "method": "feed.open",
+  "params": {
+    "cursor": "c40"
+  }
+}</pre></details><details><summary>← 回执　<code>p2</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p2",
+  "result": {
+    "stream_id": "f1",
+    "cursor": "c40"
+  }
+}</pre></details></section><input type="radio" name="p" id="s1" checked><label for="s1">2　回执丢失</label><section><p>主机已写入，但下方第二条帧没有到达手机。P1 是这次明确发送的操作标识。</p><details><summary>→ 请求　<code>message.submit</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p3",
+  "method": "message.submit",
+  "params": {
+    "op_id": "P1",
+    "topic_id": "t7",
+    "text": "帮我挑 3 张，排成一页样张。确认后存到书房 Mac 桌面。",
+    "blob_ids": [
+      "b36"
+    ],
+    "target_host_id": "mac"
+  }
+}</pre></details><details><summary>← 回执　<code>p3</code>　途中丢失</summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p3",
+  "result": {
+    "op_id": "P1",
+    "message_id": "m1",
+    "task_id": "t9",
+    "state": "accepted",
+    "rev": 1,
+    "can_continue": true
+  }
+}</pre></details></section><input type="radio" name="p" id="s2" ><label for="s2">3　iPad 预览</label><section><p>iPad 已独立握手，拥有审批权，自己的游标是 a15。内容修订与审批修订彼此独立。</p><details><summary>← 通知　<code>feed.batch</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "method": "feed.batch",
+  "params": {
+    "stream_id": "f2",
+    "from": "a15",
+    "to": "a16",
+    "events": [
+      {
+        "event_id": "e5",
+        "type": "approval.requested",
+        "approval_id": "a9",
+        "rev": 1,
+        "task_id": "t9"
+      }
+    ]
+  }
+}</pre></details><details><summary>→ 请求　<code>approval.get</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "i1",
+  "method": "approval.get",
+  "params": {
+    "approval_id": "a9"
+  }
+}</pre></details><details><summary>← 回执　<code>i1</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "i1",
+  "result": {
+    "approval_id": "a9",
+    "task_id": "t9",
+    "state": "pending",
+    "rev": 1,
+    "plan_rev": 2,
+    "action": "file.create",
+    "host_id": "mac",
+    "target": "桌面/银杏样张.pdf",
+    "preview_blob_id": "b9",
+    "expires_at": "2027-01-01T10:15:00Z"
+  }
+}</pre></details></section><input type="radio" name="p" id="s3" ><label for="s3">4　批准一次</label><section><p>授权采纳只表示动作可以继续。仍需等待真正的写入结果。</p><details><summary>→ 请求　<code>approval.decide</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "i2",
+  "method": "approval.decide",
+  "params": {
+    "op_id": "I8",
+    "approval_id": "a9",
+    "expected_rev": 1,
+    "plan_rev": 2,
+    "decision": "allow_once"
+  }
+}</pre></details><details><summary>← 回执　<code>i2</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "i2",
+  "result": {
+    "approval_id": "a9",
+    "rev": 2,
+    "decision": "allow_once",
+    "task_id": "t9",
+    "state": "running"
+  }
+}</pre></details></section><input type="radio" name="p" id="s4" ><label for="s4">5　Mac 也点了取消</label><section><p>另一端手中仍是旧版本。换掉请求 id 和操作标识不能推翻已经生效的决定。</p><details><summary>→ 请求　<code>approval.decide</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "m8",
+  "method": "approval.decide",
+  "params": {
+    "op_id": "M2",
+    "approval_id": "a9",
+    "expected_rev": 1,
+    "plan_rev": 2,
+    "decision": "deny"
+  }
+}</pre></details><details><summary>← 错误　<code>m8</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "m8",
+  "error": {
+    "code": -32009,
+    "message": "already_decided",
+    "data": {
+      "kind": "already_decided"
+    }
+  }
+}</pre></details></section><input type="radio" name="p" id="s5" ><label for="s5">6　手机重新连接</label><section><p>新会话已完成 hello。先查旧的 P1，再读 t9 最新状态，不重复提交。</p><details><summary>→ 请求　<code>operation.get</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p4",
+  "method": "operation.get",
+  "params": {
+    "op_id": "P1"
+  }
+}</pre></details><details><summary>← 回执　<code>p4</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p4",
+  "result": {
+    "status": "accepted",
+    "receipt": {
+      "op_id": "P1",
+      "message_id": "m1",
+      "task_id": "t9",
+      "state": "accepted",
+      "rev": 1,
+      "can_continue": true
+    }
+  }
+}</pre></details><details><summary>→ 请求　<code>task.get</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p5",
+  "method": "task.get",
+  "params": {
+    "task_id": "t9"
+  }
+}</pre></details><details><summary>← 回执　<code>p5</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p5",
+  "result": {
+    "task_id": "t9",
+    "rev": 5,
+    "state": "succeeded",
+    "effects": [
+      {
+        "effect_id": "w1",
+        "state": "applied",
+        "blob_id": "b9"
+      }
+    ],
+    "actions": []
+  }
+}</pre></details></section><input type="radio" name="p" id="s6" ><label for="s6">7　补齐历史</label><section><p>示例取补拉末批。旧批次先更新到 c47，客户端已经见过 t9 的第 5 版，按版本跳过重复投影。事务落地后确认游标。</p><details><summary>← 通知　<code>feed.batch</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "method": "feed.batch",
+  "params": {
+    "stream_id": "f3",
+    "from": "c47",
+    "to": "c48",
+    "events": [
+      {
+        "event_id": "e9",
+        "type": "task.updated",
+        "task_id": "t9",
+        "rev": 5,
+        "state": "succeeded"
+      },
+      {
+        "event_id": "e10",
+        "type": "result.ready",
+        "task_id": "t9",
+        "result_id": "r1",
+        "rev": 1,
+        "blob_id": "b9",
+        "name": "银杏样张.pdf"
+      }
+    ]
+  }
+}</pre></details><details><summary>→ 请求　<code>feed.ack</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p7",
+  "method": "feed.ack",
+  "params": {
+    "stream_id": "f3",
+    "cursor": "c48"
+  }
+}</pre></details><details><summary>← 回执　<code>p7</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "p7",
+  "result": {
+    "cursor": "c48"
+  }
+}</pre></details></section><input type="radio" name="p" id="s7" ><label for="s7">8　游标失效的分支</label><section><p>如果游标已失效，原子替换授权投影。示例为另一个空空间，分页仅一页，草稿与执行收据不随投影删除。</p><details><summary>→ 请求　<code>feed.open</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x1",
+  "method": "feed.open",
+  "params": {
+    "cursor": "old"
+  }
+}</pre></details><details><summary>← 错误　<code>x1</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x1",
+  "error": {
+    "code": -32011,
+    "message": "cursor_expired",
+    "data": {
+      "kind": "cursor_expired"
+    }
+  }
+}</pre></details><details><summary>→ 请求　<code>snapshot.begin</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x2",
+  "method": "snapshot.begin",
+  "params": {}
+}</pre></details><details><summary>← 回执　<code>x2</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x2",
+  "result": {
+    "snapshot_id": "sn1",
+    "cursor": "v4",
+    "scope_rev": 1,
+    "expires_at": "2027-01-01T10:20:00Z"
+  }
+}</pre></details><details><summary>→ 请求　<code>snapshot.page</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x3",
+  "method": "snapshot.page",
+  "params": {
+    "snapshot_id": "sn1"
+  }
+}</pre></details><details><summary>← 回执　<code>x3</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x3",
+  "result": {
+    "items": [],
+    "next": null
+  }
+}</pre></details><details><summary>→ 请求　<code>feed.open</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x4",
+  "method": "feed.open",
+  "params": {
+    "cursor": "v4"
+  }
+}</pre></details><details><summary>← 回执　<code>x4</code></summary><pre>{
+  "jsonrpc": "2.0",
+  "id": "x4",
+  "result": {
+    "stream_id": "f4",
+    "cursor": "v4"
+  }
+}</pre></details></section></div></html>
